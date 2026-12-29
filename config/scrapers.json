@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "stripe-engineering",
+      "name": "Stripe Engineering",
+      "folder": "Backend & Distributed Systems",
+      "index_url": "https://stripe.dev/blog",
+      "adapter": "stripe",
+      "requires_js": false,
+      "link_selector": "a[href^='/blog/']",
+      "max_entries": 5
+    },
+    {
+      "id": "discord-engineering",
+      "name": "Discord Engineering",
+      "folder": "Backend & Distributed Systems",
+      "index_url": "https://discord.com/category/engineering",
+      "adapter": "discord",
+      "requires_js": true,
+      "link_selector": "a[href*='/blog/']",
+      "max_entries": 5
+    },
+    {
+      "id": "amazon-builders-library",
+      "name": "Amazon Builders' Library",
+      "folder": "Backend & Distributed Systems",
+      "index_url": "https://aws.amazon.com/builders-library/",
+      "adapter": "builders_library",
+      "requires_js": true,
+      "link_selector": "a[href*='/builders-library/']",
+      "max_entries": 5
+    },
+    {
+      "id": "anthropic-engineering",
+      "name": "Anthropic Engineering",
+      "folder": "AI & ML Engineering",
+      "index_url": "https://www.anthropic.com/engineering",
+      "adapter": "anthropic",
+      "requires_js": true,
+      "link_selector": "a[href^='/engineering/']",
+      "max_entries": 5
+    }
+  ]
+}

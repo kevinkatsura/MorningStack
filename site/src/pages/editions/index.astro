@@ -1,0 +1,164 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import {
+  CATEGORIES,
+  getSortedEditions,
+  groupEditionsByMonth,
+} from "../../lib/editions";
+import { withBase } from "../../lib/paths";
+
+const editions = await getSortedEditions();
+const grouped = groupEditionsByMonth(editions);
+---
+
+<BaseLayout title="Archive — MorningStack" currentPath="editions">
+  <main data-pagefind-ignore>
+    <section class="page-head">
+      <h1>Edition Archive</h1>
+      <div class="meta-line">
+        <span>
+          {editions.length} published edition{editions.length === 1 ? "" : "s"}
+        </span>
+      </div>
+    </section>
+
+    {editions.length > 0 ? (
+      <>
+        <section
+          class="filter-bar"
+          aria-label="Filter archive editions"
+          data-archive-filter
+        >
+          <div class="filter-row">
+            <button
+              type="button"
+              class="filter-pill"
+              data-arch-cat="ALL"
+              aria-pressed="true"
+            >
+              All
+            </button>
+            {CATEGORIES.map((category) => (
+              <button
+                type="button"
+                class="filter-pill"
+                data-arch-cat={category}
+                aria-pressed="false"
+              >
+                {category}
+              </button>
+            ))}
+          </div>
+          <div class="filter-controls">
+            <label style="display: inline-flex; gap: 0.4rem; align-items: center;">
+              <span>Min score</span>
+              <select class="filter-select" data-arch-score>
+                <option value="7">7+</option>
+                <option value="8">8+</option>
+                <option value="9">9+</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <div class="cards-stack">
+          {grouped.map((group) => (
+            <section data-month-group>
+              <h2
+                class="meta-line"
+                style="margin: 1rem 0 0.65rem; font-size: 0.9rem;"
+              >
+                {group.month}
+              </h2>
+              <div class="cards-stack">
+                {group.editions.map((ed) => {
+                  const categories = Array.from(
+                    new Set(ed.data.articles.map((a) => a.category)),
+                  );
+                  const maxScore = Math.max(
+                    0,
+                    ...ed.data.articles.map((a) => a.signal_score),
+                  );
+                  return (
+                    <article
+                      class="digest-card"
+                      data-archive-item
+                      data-categories={categories.join("|")}
+                      data-max-score={maxScore}
+                    >
+                      <div class="card-top">
+                        <h3 class="card-title" style="margin: 0;">
+                          <a
+                            href={withBase(`editions/${ed.data.edition_date}/`)}
+                          >
+                            {ed.data.edition_date}
+                          </a>
+                        </h3>
+                        <span class="meta-line">
+                          {ed.data.articles.length} briefs · top {maxScore}/10
+                        </span>
+                      </div>
+                      <div class="tag-list" style="margin-top: 0.4rem;">
+                        {categories.map((cat) => (
+                          <span class="cat-badge">{cat}</span>
+                        ))}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      </>
+    ) : (
+      <section class="empty-state">
+        <p>No archived editions available yet.</p>
+      </section>
+    )}
+  </main>
+
+  <script>
+    function initArchiveFilter() {
+      const root = document.querySelector<HTMLElement>("[data-archive-filter]");
+      if (!root) return;
+
+      const items = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-archive-item]"),
+      );
+      const buttons = Array.from(
+        root.querySelectorAll<HTMLButtonElement>("[data-arch-cat]"),
+      );
+      const scoreSelect =
+        root.querySelector<HTMLSelectElement>("[data-arch-score]");
+      let activeCat = "ALL";
+
+      function apply() {
+        const minScore = Number(scoreSelect?.value || "7");
+        for (const item of items) {
+          const cats = (item.dataset.categories || "")
+            .split("|")
+            .filter(Boolean);
+          const maxScore = Number(item.dataset.maxScore || "0");
+          const okCat = activeCat === "ALL" || cats.includes(activeCat);
+          const okScore = maxScore >= minScore;
+          item.hidden = !(okCat && okScore);
+        }
+      }
+
+      for (const btn of buttons) {
+        btn.addEventListener("click", () => {
+          activeCat = btn.dataset.archCat || "ALL";
+          for (const b of buttons) {
+            b.setAttribute("aria-pressed", String(b === btn));
+          }
+          apply();
+        });
+      }
+
+      scoreSelect?.addEventListener("change", apply);
+    }
+
+    initArchiveFilter();
+  </script>
+</BaseLayout>

@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "edition_date": "2026-12-29",
+  "generated_at_utc": "2026-12-28T23:34:12Z",
+  "timezone": "Asia/Jakarta",
+  "stats": {
+    "sources_polled": 25,
+    "sources_failed": 0,
+    "candidates_extracted": 28,
+    "passed_triage": 5,
+    "published_count": 5
+  },
+  "articles": [
+    {
+      "id": "9f82a1c4d7e30b12",
+      "url": "https://blog.cloudflare.com/example-bgp-post",
+      "discussion_url": "https://news.ycombinator.com/item?id=12345678",
+      "source_name": "Cloudflare",
+      "source_type": "rss",
+      "category": "Cloud/Infra",
+      "signal_score": 9,
+      "worth_reading_full": true,
+      "tags": [
+        "bgp",
+        "rust",
+        "networking",
+        "post-mortem"
+      ],
+      "title": "Eliminating Route Leak Propagation Across Global Anycast Edges",
+      "core_problem": "Transient BGP session flaps caused suboptimal route convergence across regional transit providers under peak load.",
+      "architecture_mechanism": [
+        "Replaced periodic route-table polling with an event-driven Rust daemon consuming BGP BMP streams.",
+        "Added deterministic prefix-origin RPKI validation before advertising changes to upstream peers.",
+        "Isolated control-plane recalculation from the eBPF data-plane forwarding path."
+      ],
+      "tradeoffs_and_metrics": [
+        "Cut median global convergence time from 14.2s to 1.8s at p99.",
+        "Increased control-plane memory footprint by ~180 MB per edge node to retain shadow RIB snapshots."
+      ]
+    },
+    {
+      "id": "4b19e8f2a01c7d33",
+      "url": "https://clickhouse.com/blog/example-async-insert-buffer",
+      "discussion_url": null,
+      "source_name": "ClickHouse Blog",
+      "source_type": "rss",
+      "category": "Distributed Systems",
+      "signal_score": 9,
+      "worth_reading_full": true,
+      "tags": [
+        "clickhouse",
+        "storage-engine",
+        "batching",
+        "mergetree"
+      ],
+      "title": "Adaptive Asynchronous Insert Buffering Without MergeTree Part Explosion",
+      "core_problem": "High-frequency micro-batches from telemetry agents created thousands of tiny MergeTree parts, saturating background merge threads and ZooKeeper metadata.",
+      "architecture_mechanism": [
+        "Introduced an adaptive in-memory write-ahead buffer that dynamically scales flush thresholds by active partition cardinality.",
+        "Coalesced concurrent small inserts sharing target shard and partition keys before writing immutable data parts.",
+        "Exposed per-client durability modes allowing either immediate quorum flush or bounded latency acknowledgment."
+      ],
+      "tradeoffs_and_metrics": [
+        "Reduced part creation rate by 94% under 12,000 req/s small-insert workloads.",
+        "Adds up to 200ms worst-case flush delay when async durability mode is enabled."
+      ]
+    },
+    {
+      "id": "c72d0194b83a5e10",
+      "url": "https://stripe.dev/blog/example-idempotency-ledger",
+      "discussion_url": "https://lobste.rs/s/abc123/idempotency_keys_ledger",
+      "source_name": "Stripe Engineering",
+      "source_type": "scraper",
+      "category": "Backend",
+      "signal_score": 8,
+      "worth_reading_full": true,
+      "tags": [
+        "idempotency",
+        "payments",
+        "consistency",
+        "postgres"
+      ],
+      "title": "Atomic Idempotency Keys Across Multi-Phase Payment State Machines",
+      "core_problem": "Client retries colliding with in-flight downstream gateway calls risked duplicate ledger entries or stale cached error states.",
+      "architecture_mechanism": [
+        "Persisted idempotency records with explicit recovery-point state transitions inside the same local transaction as the initial intent.",
+        "Split external network calls outside open database transactions using short-lived lease tokens.",
+        "Stored deterministic request-parameter digests to reject key reuse across mismatched payloads."
+      ],
+      "tradeoffs_and_metrics": [
+        "Eliminated duplicate charge incidents across 99.999% of retried checkout mutations.",
+        "Requires ~1.4 KB of indexed idempotency metadata per active key during the 24-hour retention window."
+      ]
+    },
+    {
+      "id": "a18e44c9102f6b77",
+      "url": "https://huggingface.co/blog/example-kv-cache-quant",
+      "discussion_url": null,
+      "source_name": "Hugging Face",
+      "source_type": "rss",
+      "category": "AI/ML",
+      "signal_score": 8,
+      "worth_reading_full": false,
+      "tags": [
+        "llm-serving",
+        "kv-cache",
+        "quantization",
+        "cuda"
+      ],
+      "title": "Per-Channel FP8 KV-Cache Quantization for Long-Context Serving",
+      "core_problem": "KV-cache memory growth at 64k+ token contexts limited batch sizes and GPU utilization during multi-tenant inference.",
+      "architecture_mechanism": [
+        "Applied per-head scaling factors to key tensors before writing to paged attention blocks in HBM.",
+        "Fused dequantization directly into the attention kernel to avoid extra global memory round-trips."
+      ],
+      "tradeoffs_and_metrics": [
+        "Increased maximum concurrent batch size by 1.85x on H100 GPUs with <0.3% perplexity degradation on LongBench.",
+        "Adds ~4% kernel compute overhead on short-prompt workloads under 2,048 tokens."
+      ]
+    },
+    {
+      "id": "7d3e92a551bc804f",
+      "url": "https://tailscale.com/blog/example-wireguard-gro",
+      "discussion_url": "https://news.ycombinator.com/item?id=87654321",
+      "source_name": "Tailscale",
+      "source_type": "rss",
+      "category": "Systems",
+      "signal_score": 7,
+      "worth_reading_full": false,
+      "tags": [
+        "wireguard",
+        "linux",
+        "networking",
+        "throughput"
+      ],
+      "title": "Userspace UDP Generic Receive Offload Tuning for Mesh VPN Tunnels",
+      "core_problem": "Userspace WireGuard packet processing hit per-packet syscall overhead bottlenecks on 10 Gbps+ cloud instances.",
+      "architecture_mechanism": [
+        "Enabled Linux UDP_GRO and UDP_SEGMENT socket options to coalesce encrypted datagrams across user/kernel boundaries.",
+        "Aligned TUN device batch reads with vector I/O buffers to amortize context switches."
+      ],
+      "tradeoffs_and_metrics": [
+        "Improved single-stream userspace tunnel throughput from 2.1 Gbps to 8.4 Gbps on Linux 6.6.",
+        "No quantitative metrics reported for Windows or macOS utun drivers."
+      ]
+    }
+  ]
+}

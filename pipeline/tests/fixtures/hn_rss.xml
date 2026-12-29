@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Hacker News</title>
+    <link>https://news.ycombinator.com/</link>
+    <item>
+      <title>Eliminating Route Leak Propagation Across Global Anycast Edges</title>
+      <link>https://blog.cloudflare.com/example-bgp-post?utm_source=hn</link>
+      <comments>https://news.ycombinator.com/item?id=12345678</comments>
+      <pubDate>Mon, 28 Dec 2026 20:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>We're hiring Senior Distributed Systems Engineers</title>
+      <link>https://example.com/careers</link>
+      <comments>https://news.ycombinator.com/item?id=99999999</comments>
+      <pubDate>Mon, 28 Dec 2026 19:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>Stale Post From Last Week</title>
+      <link>https://example.com/old-post</link>
+      <comments>https://news.ycombinator.com/item?id=11111111</comments>
+      <pubDate>Mon, 21 Dec 2026 10:00:00 +0000</pubDate>
+    </item>
+  </channel>
+</rss>

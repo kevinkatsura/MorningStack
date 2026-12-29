@@ -1,0 +1,73 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import DigestCard from "../components/DigestCard.astro";
+import FilterBar from "../components/FilterBar.astro";
+import { getSortedEditions } from "../lib/editions";
+import { withBase } from "../lib/paths";
+
+const editions = await getSortedEditions();
+const latest = editions[0];
+const recentEditions = editions.slice(0, 7);
+---
+
+<BaseLayout title="MorningStack — Daily Engineering Digest" currentPath="home">
+  <main data-pagefind-ignore>
+    {latest ? (
+      <>
+        <section class="page-head">
+          <h1>Edition {latest.data.edition_date}</h1>
+          <div class="meta-line">
+            <span>{latest.data.articles.length} curated briefs</span>
+            <span>·</span>
+            <span>{latest.data.stats.sources_polled} sources polled</span>
+            <span>·</span>
+            <span>{latest.data.stats.candidates_extracted} extracted</span>
+            <span>·</span>
+            <a href={withBase(`editions/${latest.data.edition_date}/`)}>
+              Permalink
+            </a>
+          </div>
+
+          {recentEditions.length > 0 && (
+            <div class="recent-strip" aria-label="Recent editions">
+              {recentEditions.map((ed, idx) => (
+                <a
+                  class={`chip-link ${idx === 0 ? "active" : ""}`}
+                  href={withBase(`editions/${ed.data.edition_date}/`)}
+                >
+                  {ed.data.edition_date} ({ed.data.articles.length})
+                </a>
+              ))}
+              <a class="chip-link" href={withBase("editions/")}>
+                All editions →
+              </a>
+            </div>
+          )}
+        </section>
+
+        <FilterBar totalCount={latest.data.articles.length} />
+
+        <div class="cards-stack">
+          {latest.data.articles.map((article) => (
+            <DigestCard
+              article={article}
+              editionDate={latest.data.edition_date}
+            />
+          ))}
+        </div>
+
+        <div class="empty-state" data-filter-empty hidden>
+          No briefs match the selected filters in this edition.
+        </div>
+      </>
+    ) : (
+      <section class="empty-state">
+        <h1>No editions published yet</h1>
+        <p>
+          Run the MorningStack pipeline to generate your first daily engineering
+          edition.
+        </p>
+      </section>
+    )}
+  </main>
+</BaseLayout>

@@ -1,0 +1,88 @@
+---
+import BookmarkBtn from "./BookmarkBtn.astro";
+import type { DigestArticleData } from "../lib/editions";
+
+interface Props {
+  article: DigestArticleData;
+  editionDate: string;
+}
+
+const { article, editionDate } = Astro.props;
+const isHighScore = article.signal_score >= 9;
+---
+
+<article
+  id={`card-${article.id}`}
+  class="digest-card"
+  data-card
+  data-category={article.category}
+  data-score={article.signal_score}
+  data-worth-full={String(article.worth_reading_full)}
+  data-pagefind-filter={`category:${article.category}`}
+>
+  <div class="card-top">
+    <div class="card-badges">
+      <span class={`score-badge ${isHighScore ? "high" : ""}`}>
+        {article.signal_score}/10
+      </span>
+      <span class="cat-badge">{article.category}</span>
+      {article.worth_reading_full && (
+        <span class="full-read-badge">Worth Full Read</span>
+      )}
+    </div>
+    <span class="meta-line">{editionDate}</span>
+  </div>
+
+  <h2 class="card-title">
+    <a href={article.url} target="_blank" rel="noopener noreferrer">
+      {article.title}
+    </a>
+  </h2>
+
+  <div class="card-source-row">
+    <span>
+      {article.source_name} ({article.source_type})
+    </span>
+    {article.discussion_url && (
+      <a
+        href={article.discussion_url}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Community discussion ↗
+      </a>
+    )}
+  </div>
+
+  <div class="card-section">
+    <div class="card-section-label">Core Problem</div>
+    <p class="card-problem">{article.core_problem}</p>
+  </div>
+
+  <div class="card-section">
+    <div class="card-section-label">Architecture &amp; Mechanism</div>
+    <ul class="card-list">
+      {article.architecture_mechanism.map((item) => (
+        <li>{item}</li>
+      ))}
+    </ul>
+  </div>
+
+  <div class="card-section">
+    <div class="card-section-label">Trade-offs &amp; Metrics</div>
+    <ul class="card-list">
+      {article.tradeoffs_and_metrics.map((item) => (
+        <li>{item}</li>
+      ))}
+    </ul>
+  </div>
+
+  <div class="card-footer">
+    <div class="tag-list">
+      {article.tags.map((tag) => (
+        <span class="tag-chip">#{tag}</span>
+      ))}
+    </div>
+    <BookmarkBtn cardId={article.id} editionDate={editionDate} />
+  </div>
+</article>

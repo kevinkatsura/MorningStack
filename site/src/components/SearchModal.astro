@@ -1,0 +1,177 @@
+---
+import { withBase } from "../lib/paths";
+---
+
+<dialog
+  id="search-modal"
+  class="search-dialog"
+  aria-labelledby="search-modal-title"
+>
+  <div class="dialog-inner">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <strong id="search-modal-title">Quick Search Archive</strong>
+      <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <a class="chip-link" href={withBase("search/")}>
+          Full search page
+        </a>
+        <button type="button" class="btn" id="close-search-modal">
+          Esc
+        </button>
+      </div>
+    </div>
+
+    <input
+      id="modal-search-input"
+      class="search-input"
+      type="search"
+      placeholder="Search titles, mechanisms, metrics, tags..."
+      autocomplete="off"
+    />
+
+    <div id="modal-search-results" class="search-results">
+      <p class="meta-line">Type to search all indexed editions via Pagefind.</p>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  function getBaseUrl(): string {
+    const meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="app-base"]',
+    );
+    const raw = meta?.content || "/";
+    return raw.endsWith("/") ? raw : `${raw}/`;
+  }
+
+  function appendExcerptText(container: HTMLElement, rawExcerpt: string) {
+    // Strip any HTML tags except <mark> and render safe DOM nodes.
+    const parts = rawExcerpt.split(/(<mark>.*?<\/mark>)/gi);
+    for (const part of parts) {
+      if (
+        part.toLowerCase().startsWith("<mark>") &&
+        part.toLowerCase().endsWith("</mark>")
+      ) {
+        const mark = document.createElement("mark");
+        mark.textContent = part.slice(6, -7).replace(/<[^>]+>/g, "");
+        container.appendChild(mark);
+      } else {
+        container.appendChild(
+          document.createTextNode(part.replace(/<[^>]+>/g, "")),
+        );
+      }
+    }
+  }
+
+  function initSearchModal() {
+    const dialog = document.getElementById(
+      "search-modal",
+    ) as HTMLDialogElement | null;
+    const openBtn = document.getElementById("open-search-modal");
+    const closeBtn = document.getElementById("close-search-modal");
+    const input = document.getElementById(
+      "modal-search-input",
+    ) as HTMLInputElement | null;
+    const resultsEl = document.getElementById("modal-search-results");
+
+    if (!dialog || !input || !resultsEl) return;
+    const dialogEl = dialog;
+    const inputEl = input;
+    const resultsBox = resultsEl;
+
+    let pagefindMod: any = null;
+    let debounceTimer: number | undefined;
+
+    async function ensurePagefind() {
+      if (pagefindMod) return pagefindMod;
+      const base = getBaseUrl();
+      const url = `${base}pagefind/pagefind.js`;
+      pagefindMod = await import(/* @vite-ignore */ url);
+      if (typeof pagefindMod.init === "function") {
+        await pagefindMod.init();
+      }
+      return pagefindMod;
+    }
+
+    function openModal() {
+      if (!dialogEl.open) {
+        dialogEl.showModal();
+      }
+      inputEl.focus();
+    }
+
+    openBtn?.addEventListener("click", openModal);
+    closeBtn?.addEventListener("click", () => dialogEl.close());
+    dialogEl.addEventListener("click", (event) => {
+      if (event.target === dialogEl) dialogEl.close();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (dialogEl.open) {
+          dialogEl.close();
+        } else {
+          openModal();
+        }
+      }
+    });
+
+    inputEl.addEventListener("input", () => {
+      window.clearTimeout(debounceTimer);
+      const query = inputEl.value.trim();
+      if (!query) {
+        resultsBox.innerHTML = "";
+        const hint = document.createElement("p");
+        hint.className = "meta-line";
+        hint.textContent = "Type to search all indexed editions via Pagefind.";
+        resultsBox.appendChild(hint);
+        return;
+      }
+
+      debounceTimer = window.setTimeout(async () => {
+        try {
+          const pf = await ensurePagefind();
+          const search = await pf.search(query);
+          const top = search.results.slice(0, 8);
+          resultsBox.innerHTML = "";
+
+          if (!top.length) {
+            const none = document.createElement("p");
+            none.className = "meta-line";
+            none.textContent = "No matching briefs found.";
+            resultsBox.appendChild(none);
+            return;
+          }
+
+          for (const hit of top) {
+            const data = await hit.data();
+            const card = document.createElement("div");
+            card.className = "search-hit";
+
+            const link = document.createElement("a");
+            link.className = "search-hit-title";
+            link.href = data.url;
+            link.textContent = data.meta?.title || data.url;
+
+            const excerpt = document.createElement("p");
+            excerpt.className = "search-hit-excerpt";
+            appendExcerptText(excerpt, data.excerpt || "");
+
+            card.appendChild(link);
+            card.appendChild(excerpt);
+            resultsBox.appendChild(card);
+          }
+        } catch {
+          resultsBox.innerHTML = "";
+          const msg = document.createElement("p");
+          msg.className = "meta-line";
+          msg.textContent =
+            "Pagefind index is generated on production build (npm run build).";
+          resultsBox.appendChild(msg);
+        }
+      }, 160);
+    });
+  }
+
+  initSearchModal();
+</script>

@@ -1,0 +1,175 @@
+---
+import "../styles/global.css";
+import SearchModal from "../components/SearchModal.astro";
+import { withBase } from "../lib/paths";
+
+interface Props {
+  title: string;
+  description?: string;
+  currentPath?: string;
+}
+
+const {
+  title,
+  description = "Daily curated engineering architecture digest.",
+  currentPath = "",
+} = Astro.props;
+
+const base = withBase("");
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="app-base" content={base} />
+    <title>{title}</title>
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem("morningstack:theme:v1");
+          if (saved === "light" || saved === "dark") {
+            document.documentElement.setAttribute("data-theme", saved);
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-row">
+        <a class="brand" href={withBase("")}>
+          MorningStack
+        </a>
+        <nav class="nav-links" aria-label="Main navigation">
+          <a
+            class="nav-link"
+            href={withBase("")}
+            aria-current={currentPath === "home" ? "page" : undefined}
+          >
+            Today
+          </a>
+          <a
+            class="nav-link"
+            href={withBase("editions/")}
+            aria-current={currentPath === "editions" ? "page" : undefined}
+          >
+            Archive
+          </a>
+          <a
+            class="nav-link"
+            href={withBase("search/")}
+            aria-current={currentPath === "search" ? "page" : undefined}
+          >
+            Search
+          </a>
+          <a
+            class="nav-link"
+            href={withBase("bookmarks/")}
+            aria-current={currentPath === "bookmarks" ? "page" : undefined}
+          >
+            Bookmarks{" "}
+            <span class="nav-badge" data-bookmark-count>
+              0
+            </span>
+          </a>
+          <button
+            type="button"
+            class="icon-btn"
+            id="open-search-modal"
+            aria-label="Quick search"
+          >
+            Find <span class="kbd">⌘K</span>
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="theme-toggle"
+            aria-label="Toggle color theme"
+          >
+            Theme
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="container">
+      <slot />
+    </div>
+
+    <footer class="site-footer">
+      <div class="container">
+        MorningStack — Zero-server daily engineering digest. Static archive
+        built with Astro &amp; Pagefind.
+      </div>
+    </footer>
+
+    <SearchModal />
+
+    <script>
+      import {
+        setReadState,
+        syncBookmarkUI,
+        toggleSaved,
+      } from "../scripts/bookmarks";
+
+      function initGlobalUI() {
+        syncBookmarkUI();
+
+        document.addEventListener("click", (event) => {
+          const target = event.target as HTMLElement | null;
+          if (!target) return;
+
+          const saveBtn = target.closest<HTMLButtonElement>(
+            "[data-bookmark-toggle]",
+          );
+          if (saveBtn) {
+            const id = saveBtn.dataset.cardId || "";
+            const date = saveBtn.dataset.editionDate || "";
+            if (id && date) {
+              toggleSaved(id, date);
+              syncBookmarkUI();
+            }
+            return;
+          }
+
+          const readBtn =
+            target.closest<HTMLButtonElement>("[data-read-toggle]");
+          if (readBtn) {
+            const id = readBtn.dataset.cardId || "";
+            const date = readBtn.dataset.editionDate || "";
+            if (id && date) {
+              const currentRead =
+                readBtn.getAttribute("aria-pressed") === "true";
+              setReadState(id, date, !currentRead);
+              syncBookmarkUI();
+            }
+          }
+        });
+
+        window.addEventListener("morningstack:bookmarks-changed", () => {
+          syncBookmarkUI();
+        });
+
+        const themeBtn = document.getElementById("theme-toggle");
+        themeBtn?.addEventListener("click", () => {
+          const root = document.documentElement;
+          const current = root.getAttribute("data-theme");
+          const prefersDark = window.matchMedia(
+            "(prefers-color-scheme: dark)",
+          ).matches;
+          const resolved = current || (prefersDark ? "dark" : "light");
+          const next = resolved === "dark" ? "light" : "dark";
+          root.setAttribute("data-theme", next);
+          try {
+            localStorage.setItem("morningstack:theme:v1", next);
+          } catch {}
+        });
+      }
+
+      initGlobalUI();
+    </script>
+  </body>
+</html>

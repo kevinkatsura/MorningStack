@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <title>Eliminating Route Leak Propagation Across Global Anycast Edges</title>
+  <meta name="date" content="2026-12-28" />
+</head>
+
+<body>
+  <article>
+    <h1>Eliminating Route Leak Propagation Across Global Anycast Edges</h1>
+    <p>
+      Modern global anycast networks face severe control-plane churn when regional transit
+      providers experience transient BGP session flaps. Previously, our periodic polling daemon
+      recalculated full routing tables every 15 seconds, causing temporary suboptimal path
+      convergence and packet reordering across edge points of presence.
+    </p>
+    <p>
+      To eliminate route leak propagation, we replaced periodic route-table polling with an
+      event-driven Rust daemon consuming BGP Monitoring Protocol (BMP) streams directly from
+      border routers. Every incoming prefix update undergoes deterministic RPKI origin validation
+      before being staged into a shadow Routing Information Base (RIB).
+    </p>
+    <pre><code class="language-rust">fn validate_prefix(update: &amp;BmpUpdate, vrp: &amp;RpkTable) -&gt; bool {
+    vrp.lookup(update.prefix, update.origin_asn).is_valid()
+}</code></pre>
+    <p>
+      We isolated control-plane RIB recalculation from the eBPF XDP data-plane forwarding path
+      so packet forwarding never blocks on route-policy evaluation. Across production edge nodes,
+      this architecture cut median global convergence time from 14.2 seconds to 1.8 seconds at
+      p99, while increasing control-plane memory footprint by roughly 180 MB per node to retain
+      shadow RIB snapshots for fast rollback.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>Before</th>
+          <th>After</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>p99 Convergence</td>
+          <td>14.2s</td>
+          <td>1.8s</td>
+        </tr>
+        <tr>
+          <td>Control Plane RAM</td>
+          <td>420 MB</td>
+          <td>600 MB</td>
+        </tr>
+      </tbody>
+    </table>
+  </article>
+</body>
+
+</html>

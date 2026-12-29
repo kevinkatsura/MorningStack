@@ -1,0 +1,68 @@
+name: CI Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    name: Python Lint & Pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: pipeline/requirements-dev.txt
+
+      - name: Install dev dependencies
+        run: python -m pip install -r pipeline/requirements-dev.txt
+
+      - name: Lint pipeline with Ruff
+        run: ruff check pipeline
+
+      - name: Run pytest unit and fixture tests
+        run: pytest pipeline/tests -v
+
+  site-build:
+    name: Astro Check & Pagefind Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install site dependencies
+        working-directory: site
+        run: npm ci
+
+      - name: Run Astro typecheck and Pagefind build
+        working-directory: site
+        run: npm run check && npm run build
+
+      - name: Verify compiled outputs and Pagefind index
+        run: |
+          test -f site/dist/index.html
+          test -f site/dist/editions/index.html
+          test -f site/dist/editions/2026-12-29/index.html
+          test -f site/dist/search/index.html
+          test -f site/dist/bookmarks/index.html
+          test -f site/dist/api/cards-index.json
+          test -f site/dist/pagefind/pagefind.js

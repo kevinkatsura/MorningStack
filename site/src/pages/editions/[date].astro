@@ -1,0 +1,85 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import DigestCard from "../../components/DigestCard.astro";
+import FilterBar from "../../components/FilterBar.astro";
+import { getSortedEditions, type EditionEntry } from "../../lib/editions";
+import { withBase } from "../../lib/paths";
+
+export async function getStaticPaths() {
+  const editions = await getSortedEditions();
+  return editions.map((edition, index) => ({
+    params: { date: edition.data.edition_date },
+    props: {
+      edition,
+      prevEdition: editions[index + 1] ?? null,
+      nextEdition: index > 0 ? editions[index - 1] : null,
+    },
+  }));
+}
+
+interface Props {
+  edition: EditionEntry;
+  prevEdition: EditionEntry | null;
+  nextEdition: EditionEntry | null;
+}
+
+const { edition, prevEdition, nextEdition } = Astro.props;
+const { data } = edition;
+---
+
+<BaseLayout
+  title={`${data.edition_date} — MorningStack`}
+  description={`MorningStack engineering digest for ${data.edition_date}.`}
+  currentPath="editions"
+>
+  <main data-pagefind-body>
+    <section class="page-head">
+      <h1 data-pagefind-meta="title">Edition {data.edition_date}</h1>
+      <div class="meta-line">
+        <span data-pagefind-meta={`date:${data.edition_date}`}>
+          {data.articles.length} curated briefs
+        </span>
+        <span>·</span>
+        <span>{data.stats.sources_polled} sources polled</span>
+        <span>·</span>
+        <span>{data.stats.passed_triage} passed triage</span>
+      </div>
+
+      <div class="recent-strip" data-pagefind-ignore>
+        {prevEdition && (
+          <a
+            class="chip-link"
+            href={withBase(`editions/${prevEdition.data.edition_date}/`)}
+          >
+            ← {prevEdition.data.edition_date}
+          </a>
+        )}
+        <a class="chip-link" href={withBase("editions/")}>
+          Archive
+        </a>
+        {nextEdition && (
+          <a
+            class="chip-link"
+            href={withBase(`editions/${nextEdition.data.edition_date}/`)}
+          >
+            {nextEdition.data.edition_date} →
+          </a>
+        )}
+      </div>
+    </section>
+
+    <div data-pagefind-ignore>
+      <FilterBar totalCount={data.articles.length} />
+    </div>
+
+    <div class="cards-stack">
+      {data.articles.map((article) => (
+        <DigestCard article={article} editionDate={data.edition_date} />
+      ))}
+    </div>
+
+    <div class="empty-state" data-filter-empty hidden data-pagefind-ignore>
+      No briefs match the selected filters in this edition.
+    </div>
+  </main>
+</BaseLayout>

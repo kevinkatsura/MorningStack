@@ -1,0 +1,31 @@
+---
+interface Props {
+  cardId: string;
+  editionDate: string;
+}
+
+const { cardId, editionDate } = Astro.props;
+---
+
+<div class="card-actions" style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+  <button
+    type="button"
+    class="bookmark-btn"
+    data-bookmark-toggle
+    data-card-id={cardId}
+    data-edition-date={editionDate}
+    aria-pressed="false"
+  >
+    Save
+  </button>
+  <button
+    type="button"
+    class="bookmark-btn"
+    data-read-toggle
+    data-card-id={cardId}
+    data-edition-date={editionDate}
+    aria-pressed="false"
+  >
+    Mark Read
+  </button>
+</div>

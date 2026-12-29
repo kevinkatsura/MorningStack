@@ -1,0 +1,197 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { CATEGORIES } from "../lib/editions";
+---
+
+<BaseLayout title="Search — MorningStack" currentPath="search">
+  <main data-pagefind-ignore>
+    <section class="page-head">
+      <h1>Search Archive</h1>
+      <div class="meta-line">
+        <span>
+          Full-text static search across all historical engineering briefs
+          (Pagefind)
+        </span>
+      </div>
+    </section>
+
+    <section class="filter-bar">
+      <input
+        id="page-search-input"
+        class="search-input"
+        type="search"
+        placeholder="Search titles, protocols, metrics, tags (e.g. BGP, ClickHouse, idempotency)..."
+        autocomplete="off"
+      />
+
+      <div class="filter-row" role="group" aria-label="Category facet">
+        <button
+          type="button"
+          class="filter-pill"
+          data-search-cat="ALL"
+          aria-pressed="true"
+        >
+          All
+        </button>
+        {CATEGORIES.map((category) => (
+          <button
+            type="button"
+            class="filter-pill"
+            data-search-cat={category}
+            aria-pressed="false"
+          >
+            {category}
+          </button>
+        ))}
+      </div>
+    </section>
+
+    <div
+      id="page-search-status"
+      class="meta-line"
+      style="margin-bottom: 0.75rem;"
+    >
+      Enter a query or pick a category facet.
+    </div>
+
+    <div id="page-search-results" class="cards-stack"></div>
+  </main>
+
+  <script>
+    function getBaseUrl(): string {
+      const meta = document.querySelector<HTMLMetaElement>(
+        'meta[name="app-base"]',
+      );
+      const raw = meta?.content || "/";
+      return raw.endsWith("/") ? raw : `${raw}/`;
+    }
+
+    function appendExcerptText(container: HTMLElement, rawExcerpt: string) {
+      const parts = rawExcerpt.split(/(<mark>.*?<\/mark>)/gi);
+      for (const part of parts) {
+        if (
+          part.toLowerCase().startsWith("<mark>") &&
+          part.toLowerCase().endsWith("</mark>")
+        ) {
+          const mark = document.createElement("mark");
+          mark.textContent = part.slice(6, -7).replace(/<[^>]+>/g, "");
+          container.appendChild(mark);
+        } else {
+          container.appendChild(
+            document.createTextNode(part.replace(/<[^>]+>/g, "")),
+          );
+        }
+      }
+    }
+
+    function initSearchPage() {
+      const input = document.getElementById(
+        "page-search-input",
+      ) as HTMLInputElement | null;
+      const statusEl = document.getElementById("page-search-status");
+      const resultsEl = document.getElementById("page-search-results");
+      const catButtons = Array.from(
+        document.querySelectorAll<HTMLButtonElement>("[data-search-cat]"),
+      );
+      if (!input || !statusEl || !resultsEl) return;
+      const searchInput = input;
+      const statusBox = statusEl;
+      const resultsBox = resultsEl;
+
+      let activeCategory = "ALL";
+      let pagefindMod: any = null;
+      let timer: number | undefined;
+
+      async function ensurePagefind() {
+        if (pagefindMod) return pagefindMod;
+        const url = `${getBaseUrl()}pagefind/pagefind.js`;
+        pagefindMod = await import(/* @vite-ignore */ url);
+        if (typeof pagefindMod.init === "function") {
+          await pagefindMod.init();
+        }
+        return pagefindMod;
+      }
+
+      async function runSearch() {
+        const query = searchInput.value.trim();
+        if (!query && activeCategory === "ALL") {
+          statusBox.textContent = "Enter a query or pick a category facet.";
+          resultsBox.innerHTML = "";
+          return;
+        }
+
+        try {
+          const pf = await ensurePagefind();
+          const options =
+            activeCategory !== "ALL"
+              ? { filters: { category: activeCategory } }
+              : undefined;
+          const search = await pf.search(query || null, options);
+          const hits = search.results.slice(0, 20);
+
+          statusBox.textContent = `${search.results.length} matching edition${
+            search.results.length === 1 ? "" : "s"
+          }`;
+          resultsBox.innerHTML = "";
+
+          for (const hit of hits) {
+            const data = await hit.data();
+            const card = document.createElement("article");
+            card.className = "digest-card";
+
+            const link = document.createElement("a");
+            link.className = "search-hit-title";
+            link.href = data.url;
+            link.textContent = data.meta?.title || data.url;
+            card.appendChild(link);
+
+            const excerpt = document.createElement("p");
+            excerpt.className = "search-hit-excerpt";
+            appendExcerptText(excerpt, data.excerpt || "");
+            card.appendChild(excerpt);
+
+            if (
+              Array.isArray(data.sub_results) &&
+              data.sub_results.length > 0
+            ) {
+              const list = document.createElement("ul");
+              list.className = "card-list";
+              for (const sub of data.sub_results.slice(0, 4)) {
+                const li = document.createElement("li");
+                const subLink = document.createElement("a");
+                subLink.href = sub.url;
+                subLink.textContent = sub.title;
+                li.appendChild(subLink);
+                list.appendChild(li);
+              }
+              card.appendChild(list);
+            }
+
+            resultsBox.appendChild(card);
+          }
+        } catch {
+          statusBox.textContent =
+            "Pagefind index not found. Run npm run build to generate static search chunks.";
+          resultsBox.innerHTML = "";
+        }
+      }
+
+      searchInput.addEventListener("input", () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(runSearch, 160);
+      });
+
+      for (const btn of catButtons) {
+        btn.addEventListener("click", () => {
+          activeCategory = btn.dataset.searchCat || "ALL";
+          for (const item of catButtons) {
+            item.setAttribute("aria-pressed", String(item === btn));
+          }
+          runSearch();
+        });
+      }
+    }
+
+    initSearchPage();
+  </script>
+</BaseLayout>

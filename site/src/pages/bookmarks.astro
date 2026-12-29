@@ -1,0 +1,344 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="Bookmarks — MorningStack" currentPath="bookmarks">
+  <main data-pagefind-ignore>
+    <section class="page-head">
+      <h1>Saved Briefs</h1>
+      <div class="meta-line">
+        <span>
+          Persisted locally in your browser (morningstack:bookmarks:v1)
+        </span>
+      </div>
+    </section>
+
+    <section class="filter-bar" aria-label="Bookmark view controls">
+      <div class="filter-controls">
+        <div class="filter-row" role="group" aria-label="Read status filter">
+          <button
+            type="button"
+            class="filter-pill"
+            data-bm-tab="all"
+            aria-pressed="true"
+          >
+            All
+          </button>
+          <button
+            type="button"
+            class="filter-pill"
+            data-bm-tab="unread"
+            aria-pressed="false"
+          >
+            Unread
+          </button>
+          <button
+            type="button"
+            class="filter-pill"
+            data-bm-tab="read"
+            aria-pressed="false"
+          >
+            Read
+          </button>
+        </div>
+
+        <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+          <button type="button" class="btn" id="bm-export-copy">
+            Copy JSON
+          </button>
+          <button type="button" class="btn" id="bm-export-download">
+            Download .json
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div id="bookmarks-list" class="cards-stack">
+      <div class="empty-state">Loading saved briefs...</div>
+    </div>
+
+    <section class="digest-card" style="margin-top: 1.5rem;">
+      <h2 class="card-title" style="font-size: 1rem;">
+        Cross-Device Sync (Import / Export)
+      </h2>
+      <p class="meta-line" style="margin-bottom: 0.65rem;">
+        Move bookmarks between phone and laptop with zero backend. Paste
+        exported JSON or upload a .json file.
+      </p>
+      <textarea
+        id="bm-import-text"
+        class="textarea-json"
+        placeholder='{"version": 1, "updated_at": "...", "items": {...}}'
+      ></textarea>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.65rem;">
+        <button type="button" class="btn" id="bm-import-btn">
+          Import &amp; Merge JSON
+        </button>
+        <input
+          type="file"
+          id="bm-import-file"
+          accept=".json,application/json"
+        />
+        <span id="bm-sync-status" class="meta-line"></span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    import {
+      loadBookmarks,
+      mergeImportedBookmarks,
+      setReadState,
+      syncBookmarkUI,
+      toggleSaved,
+    } from "../scripts/bookmarks";
+
+    interface IndexedCard {
+      id: string;
+      edition_date: string;
+      url: string;
+      discussion_url?: string | null;
+      source_name: string;
+      category: string;
+      signal_score: number;
+      title: string;
+      core_problem: string;
+      tags: string[];
+    }
+
+    function getBaseUrl(): string {
+      const meta = document.querySelector<HTMLMetaElement>(
+        'meta[name="app-base"]',
+      );
+      const raw = meta?.content || "/";
+      return raw.endsWith("/") ? raw : `${raw}/`;
+    }
+
+    async function initBookmarksPage() {
+      const listEl = document.getElementById("bookmarks-list");
+      const tabButtons = Array.from(
+        document.querySelectorAll<HTMLButtonElement>("[data-bm-tab]"),
+      );
+      const copyBtn = document.getElementById("bm-export-copy");
+      const downloadBtn = document.getElementById("bm-export-download");
+      const importBtn = document.getElementById("bm-import-btn");
+      const importText = document.getElementById(
+        "bm-import-text",
+      ) as HTMLTextAreaElement | null;
+      const importFile = document.getElementById(
+        "bm-import-file",
+      ) as HTMLInputElement | null;
+      const syncStatus = document.getElementById("bm-sync-status");
+
+      if (!listEl) return;
+      const listContainer = listEl;
+
+      let activeTab: "all" | "unread" | "read" = "all";
+      let indexMap = new Map<string, IndexedCard>();
+
+      try {
+        const resp = await fetch(`${getBaseUrl()}api/cards-index.json`);
+        if (resp.ok) {
+          const items = (await resp.json()) as IndexedCard[];
+          indexMap = new Map(items.map((item) => [item.id, item]));
+        }
+      } catch {
+        indexMap = new Map();
+      }
+
+      function render() {
+        const store = loadBookmarks();
+        const entries = Object.entries(store.items)
+          .filter(([, meta]) => {
+            if (activeTab === "unread") return !meta.read;
+            if (activeTab === "read") return meta.read;
+            return true;
+          })
+          .sort((a, b) => b[1].saved_at.localeCompare(a[1].saved_at));
+
+        listContainer.innerHTML = "";
+
+        if (!entries.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "No saved briefs in this view.";
+          listContainer.appendChild(empty);
+          return;
+        }
+
+        for (const [id, meta] of entries) {
+          const cardData = indexMap.get(id);
+          const card = document.createElement("article");
+          card.className = "digest-card";
+
+          const top = document.createElement("div");
+          top.className = "card-top";
+
+          const badges = document.createElement("div");
+          badges.className = "card-badges";
+          if (cardData) {
+            const scoreEl = document.createElement("span");
+            scoreEl.className = `score-badge ${cardData.signal_score >= 9 ? "high" : ""}`;
+            scoreEl.textContent = `${cardData.signal_score}/10`;
+            badges.appendChild(scoreEl);
+
+            const catEl = document.createElement("span");
+            catEl.className = "cat-badge";
+            catEl.textContent = cardData.category;
+            badges.appendChild(catEl);
+          }
+
+          const dateLink = document.createElement("a");
+          dateLink.className = "meta-line";
+          dateLink.href = `${getBaseUrl()}editions/${meta.edition_date}/#card-${id}`;
+          dateLink.textContent = `Edition ${meta.edition_date}`;
+
+          top.appendChild(badges);
+          top.appendChild(dateLink);
+          card.appendChild(top);
+
+          const title = document.createElement("h2");
+          title.className = "card-title";
+          if (cardData) {
+            const link = document.createElement("a");
+            link.href = cardData.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = cardData.title;
+            title.appendChild(link);
+          } else {
+            title.textContent = `Saved brief ${id}`;
+          }
+          card.appendChild(title);
+
+          if (cardData) {
+            const prob = document.createElement("p");
+            prob.className = "card-problem";
+            prob.textContent = cardData.core_problem;
+            card.appendChild(prob);
+          }
+
+          const footer = document.createElement("div");
+          footer.className = "card-footer";
+
+          const sourceSpan = document.createElement("span");
+          sourceSpan.className = "meta-line";
+          sourceSpan.textContent = cardData
+            ? cardData.source_name
+            : meta.edition_date;
+          footer.appendChild(sourceSpan);
+
+          const actions = document.createElement("div");
+          actions.style.display = "flex";
+          actions.style.gap = "0.4rem";
+
+          const readBtn = document.createElement("button");
+          readBtn.type = "button";
+          readBtn.className = "bookmark-btn";
+          readBtn.setAttribute("aria-pressed", String(meta.read));
+          readBtn.textContent = meta.read ? "Read ✓" : "Mark Read";
+          readBtn.addEventListener("click", () => {
+            setReadState(id, meta.edition_date, !meta.read);
+            syncBookmarkUI();
+            render();
+          });
+
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "btn";
+          removeBtn.textContent = "Remove";
+          removeBtn.addEventListener("click", () => {
+            toggleSaved(id, meta.edition_date);
+            syncBookmarkUI();
+            render();
+          });
+
+          actions.appendChild(readBtn);
+          actions.appendChild(removeBtn);
+          footer.appendChild(actions);
+          card.appendChild(footer);
+
+          listContainer.appendChild(card);
+        }
+      }
+
+      for (const btn of tabButtons) {
+        btn.addEventListener("click", () => {
+          activeTab = (btn.dataset.bmTab as "all" | "unread" | "read") || "all";
+          for (const item of tabButtons) {
+            item.setAttribute("aria-pressed", String(item === btn));
+          }
+          render();
+        });
+      }
+
+      copyBtn?.addEventListener("click", async () => {
+        const json = JSON.stringify(loadBookmarks(), null, 2);
+        try {
+          await navigator.clipboard.writeText(json);
+          if (syncStatus)
+            syncStatus.textContent = "Copied bookmarks JSON to clipboard.";
+        } catch {
+          if (importText) importText.value = json;
+          if (syncStatus)
+            syncStatus.textContent = "Clipboard blocked; JSON placed below.";
+        }
+      });
+
+      downloadBtn?.addEventListener("click", () => {
+        const json = JSON.stringify(loadBookmarks(), null, 2);
+        const blob = new Blob([json], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `morningstack-bookmarks-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      importBtn?.addEventListener("click", () => {
+        if (!importText?.value.trim()) return;
+        try {
+          const merged = mergeImportedBookmarks(importText.value);
+          syncBookmarkUI();
+          render();
+          if (syncStatus) {
+            syncStatus.textContent = `Imported! Total saved: ${Object.keys(merged.items).length}.`;
+          }
+        } catch (err) {
+          if (syncStatus) {
+            syncStatus.textContent = `Import failed: ${
+              err instanceof Error ? err.message : "Invalid JSON"
+            }`;
+          }
+        }
+      });
+
+      importFile?.addEventListener("change", async () => {
+        const file = importFile.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          if (importText) importText.value = text;
+          const merged = mergeImportedBookmarks(text);
+          syncBookmarkUI();
+          render();
+          if (syncStatus) {
+            syncStatus.textContent = `Imported file! Total saved: ${Object.keys(merged.items).length}.`;
+          }
+        } catch (err) {
+          if (syncStatus) {
+            syncStatus.textContent = `Import failed: ${
+              err instanceof Error ? err.message : "Invalid JSON"
+            }`;
+          }
+        }
+      });
+
+      window.addEventListener("morningstack:bookmarks-changed", render);
+      render();
+    }
+
+    initBookmarksPage();
+  </script>
+</BaseLayout>
